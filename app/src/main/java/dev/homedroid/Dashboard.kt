@@ -1539,6 +1539,9 @@ class Dashboard(private val ctx: Context) {
             if (!file.isFile) return Response.error(404, "No such capture")
             return files.download(r, file)
         }
+        if (r.method == "DELETE" && seg.size == 2 && seg[0] == "files") {
+            return if (CaptureStore(dir) { 0 }.delete(seg[1])) Response.ok() else Response.error(404, "No such capture")
+        }
         if (r.method == "GET" && seg == listOf("live", "frame")) {
             val live = service ?: return Response.error(409, "Enable IPCam access in the phone app")
             val (seq, jpeg) = live.nextFrame(r.query["after"]?.toLongOrNull() ?: -1) ?: return Response(204, byteArrayOf())

@@ -26,6 +26,19 @@ class CameraPolicyTest {
         assertEquals(30L, store.activeBytes())
     }
 
+    @Test fun onlyACompletedCaptureCanBeDeleted() {
+        val dir = temp.newFolder()
+        val kept = listOf("200-b.wav", "300-c.mp4.partial", "notes.txt")
+        (kept + "100-a.mp4").forEach { File(dir, it).writeBytes(ByteArray(1)) }
+        val outside = File(dir.parentFile, "400-d.jpg").apply { writeBytes(ByteArray(1)) }
+        val store = CaptureStore(dir) { 80 }
+        for (name in listOf("300-c.mp4.partial", "300-c.mp4", "notes.txt", "../400-d.jpg", "", ".")) assertFalse(name, store.delete(name))
+        assertTrue(store.delete("100-a.mp4"))
+        assertFalse(store.delete("100-a.mp4"))
+        assertEquals(kept.toSet(), dir.list()!!.toSet())
+        assertTrue(outside.exists())
+    }
+
     @Test fun oversizedActiveClipCannotBeEvictedToSatisfyQuota() {
         val dir = temp.newFolder()
         File(dir, "100-a.mp4.partial").writeBytes(ByteArray(100))

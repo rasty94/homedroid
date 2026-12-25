@@ -7332,6 +7332,7 @@ const ACT = {
   liveClose: () => closeLive(),
   previewCapture: b => previewCapture(b.dataset.name, b.dataset.base),
   closePreview: () => $('#preview').close(),
+  deleteCapture: b => deleteCapture(b.dataset.name, b.dataset.at),
   dismissCapture: () => setHTML($('#captureNotice'), ''),
   updCheck: () => renderUpdate(true),
   diagCopy: () => diagnosticsCopyReport(),
@@ -12849,7 +12850,7 @@ async function renderWall() {
     const note = $(`[data-tile="${CSS.escape(x.id || '')}"] [data-wallnote]`);
     if (note && x.s) note.textContent = x.s.monitor?.recording ? 'Motion · recording' : x.s.recording ? 'Recording' : x.s.monitor?.id ? 'Monitoring' : '';
   }
-  const files = states.flatMap(x => (x.s?.files || []).map(f => ({...f, phone: x.name, base: apiAt(x.id)})))
+  const files = states.flatMap(x => (x.s?.files || []).map(f => ({...f, phone: x.name, at: x.id || '', base: apiAt(x.id)})))
     .sort((a, b) => b.name.localeCompare(a.name)).slice(0, 24);
   setHTML($('#wallFiles'), files.map(f => captureRow(f, f.base)).join('') || '<div class="hint">No captures yet.</div>');
 }
@@ -12927,7 +12928,14 @@ function captureRow(f, base) {
   return `<div class="capture">${thumb}
     <div class="grow"><div class="ellipsis" style="font-weight:550">${kind} · ${esc(captureTime(f.name))}${f.phone ? ` · ${esc(f.phone)}` : ''}</div><div class="hint ellipsis">${bytes(f.bytes)} · ${esc(f.name)}</div></div>
     <button class="btn sm" data-act="previewCapture" data-name="${esc(f.name)}"${base ? ` data-base="${esc(base)}"` : ''}>${icon('eye')}<span class="lbl">Preview</span></button>
-    <a class="btn ghost sm icon" href="${captureUrl(f.name, false, base)}" download title="Download" aria-label="Download">${icon('download')}</a></div>`;
+    <a class="btn ghost sm icon" href="${captureUrl(f.name, false, base)}" download title="Download" aria-label="Download">${icon('download')}</a>
+    <button class="btn ghost sm icon danger" data-act="deleteCapture" data-name="${esc(f.name)}"${f.at === undefined ? '' : ` data-at="${esc(f.at)}"`} title="Delete" aria-label="Delete">${icon('trash')}</button></div>`;
+}
+/** Deletes one capture after confirming; [at] is the phone it is on (default: the managed one). */
+async function deleteCapture(name, at) {
+  if (!await ask({title: t('Delete %1?', t(`${captureKind(name)} · %1`, captureTime(name))), text: 'This cannot be undone.', confirm: 'Delete', danger: true})) return;
+  if (await run(api(`camera/files/${encodeURIComponent(name)}`, {method: 'DELETE', at}), 'Deleted')
+    && $('#captureNotice').innerHTML.includes(esc(name))) ACT.dismissCapture();
 }
 function previewCapture(name, base) {
   const kind = captureKind(name), url = captureUrl(name, true, base);

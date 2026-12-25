@@ -135,6 +135,20 @@ test('saved captures can be previewed in the page before downloading', async () 
   assert.match(markup, /1790000000000-ab\.jpg\?inline=1/);
   assert.match(markup, /download/);
 });
+test('a capture is deleted only after confirming, on the phone it is on', async () => {
+  const t = setup(), name = '1790000000000-ab.jpg'; t.state({files: [{name, bytes: 2048}]});
+  t.run("let answer = false, asked = []; const ACT = {}; const ask = async x => { asked.push(x); return answer; }; const t = (s, x) => s.replace('%1', x)");
+  await t.run('renderCamera()');
+  assert.match(t.element('#cameraFiles').innerHTML, /data-act="deleteCapture" data-name="1790000000000-ab\.jpg" title/);
+  assert.match(t.run(`captureRow({name: '${name}', bytes: 1, at: 'p2'}, '/api/nodes/p2/')`), /data-act="deleteCapture"[^>]* data-at="p2"/);
+  const deletes = () => t.requests.filter(x => x.options.method === 'DELETE').map(x => x.path);
+  await t.run(`deleteCapture('${name}')`);
+  assert.equal(t.run('asked[0].danger'), true);
+  assert.deepEqual(deletes(), []);
+  await t.run(`answer = true; deleteCapture('${name}')`);
+  await t.run(`deleteCapture('${name}', 'p2')`);
+  assert.deepEqual(deletes(), [`/api/camera/files/${name}`, `/api/nodes/p2/camera/files/${name}`]);
+});
 test('a capture taken from the page is offered for preview', async () => {
   const t = setup(); await t.run('renderCamera()');
   await t.element('#cameraControls').onclick({target: {closest: () => ({dataset: {camera: '0', action: 'photo'}, disabled: false})}});

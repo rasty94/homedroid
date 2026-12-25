@@ -12,6 +12,8 @@ class CaptureStore(private val dir: File, private val quota: () -> Long) {
     fun used(): Long = synchronized(lock) { files().sumOf { it.length() } }
     fun activeBytes(): Long = synchronized(lock) { files().filter { it.name.endsWith(".partial") }.sumOf { it.length() } }
     private fun files() = dir.listFiles().orEmpty().filter { it.isFile && (capture.matches(it.name) || capture.matches(it.name.removeSuffix(".partial"))) }
+    /** Deletes one completed capture; false if [name] is not one. */
+    fun delete(name: String): Boolean = synchronized(lock) { capture.matches(name) && File(dir, name).let { it.isFile && it.delete() } }
     /** Make room before writing; never deletes an active recording or a file outside the library. */
     fun reserve(bytes: Long): Boolean = synchronized(lock) {
         val files = files()
